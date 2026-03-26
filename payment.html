@@ -1,0 +1,109 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <title>Payments</title>
+  <style>
+    body { font-family: Arial; background: #f5f5f5; margin: 0; }
+    .container { width: 90%; margin: 20px auto; }
+    h2 { text-align: center; margin-bottom: 20px; }
+    .order { background: #fff; padding: 15px; margin-bottom: 15px; border-radius: 10px; box-shadow: 0 2px 6px rgba(0,0,0,0.1); }
+    .order-header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 10px; }
+    button { padding: 8px 16px; background: #6772E5; color: white; border: none; border-radius: 5px; cursor: pointer; }
+    button:disabled { background: #ccc; cursor: not-allowed; }
+  </style>
+</head>
+<body>
+
+<div class="container">
+  <h2>Payments</h2>
+  <div id="orders"></div>
+</div>
+
+<script src="https://js.stripe.com/v3/"></script>
+<script>
+const API_ORDERS = "http://127.0.0.1:8000/cart/orders/";
+const API_PAYMENTS = "http://127.0.0.1:8000/payment/payments/";
+const STRIPE_PUBLISHABLE_KEY = "pk_test_51TCLKR0VqwKzOgSVzOUBgrNpASOF2N3Rw9EznbEBSdk4vrh8wWPVXctLTmXJVCKaKEOZq3jibfB3sxLmaEFkUd6V00cVKgeNDP";
+
+const stripe = Stripe(STRIPE_PUBLISHABLE_KEY);
+
+async function loadOrders() {
+    const res = await fetch(API_ORDERS, { credentials: 'include' });
+    const orders = await res.json();
+    const container = document.getElementById("orders");
+    container.innerHTML = '';
+
+    orders.forEach(order => {
+        // Only show unpaid orders
+        if (order.items.length && order.status !== 'delivered') {
+            const div = document.createElement('div');
+            div.className = 'order';
+            div.innerHTML = `
+                <div class="order-header">
+                    <div><strong>Order ID:</strong> ${order.id}</div>
+                    <div><strong>Total:</strong> PKR ${order.total_amount}</div>
+                    <div><strong>Status:</strong> ${capitalizeFirstLetter(order.status)}</div>
+                    <button onclick="payOrder(${order.id})">Pay</button>
+                </div>
+            `;
+            container.appendChild(div);
+        }
+    });
+}
+
+function capitalizeFirstLetter(str) {
+    if (!str) return '';
+    return str.charAt(0).toUpperCase() + str.slice(1);
+}
+
+// Trigger Stripe payment
+async function payOrder(orderId) {
+    try {
+        // 1. Create payment intent
+        const res = await fetch(`${API_PAYMENTS}${orderId}/create_payment_intent/`, {
+            method: 'POST',
+            credentials: 'include'
+        });
+        const data = await res.json();
+
+        if (data.error) {
+            alert(data.error);
+            return;
+        }
+
+        const clientSecret = data.client_secret;
+
+        // 2. Use Stripe JS to confirm card payment
+        const {error, paymentIntent} = await stripe.confirmCardPayment(clientSecret, {
+            payment_method: {
+                card: { token: 'tok_visa' }, // test token for demo
+            }
+        });
+
+        if (error) {
+            alert("Payment failed: " + error.message);
+        } else if (paymentIntent.status === 'succeeded') {
+            // 3. Confirm payment in backend
+            await fetch(`${API_PAYMENTS}${orderId}/confirm_payment/`, {
+                method: 'POST',
+                headers: { 'Content-Type': 'application/json' },
+                credentials: 'include',
+                body: JSON.stringify({ stripe_payment: paymentIntent.id })
+            });
+            alert("Payment Successful!");
+            loadOrders(); // Refresh orders
+        }
+
+    } catch (err) {
+        console.error(err);
+        alert("Something went wrong.");
+    }
+}
+
+// Load orders on page load
+loadOrders();
+</script>
+
+</body>
+</html>

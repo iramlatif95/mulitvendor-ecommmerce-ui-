@@ -1,0 +1,232 @@
+<!DOCTYPE html>
+<html>
+<head>
+    <title>My Cart</title>
+
+    <style>
+        body {
+            font-family: Arial;
+            margin: 0;
+            background: #f5f5f5;
+        }
+
+        .navbar {
+            background: #131921;
+            color: white;
+            padding: 15px;
+            font-size: 20px;
+        }
+
+        .container {
+            width: 90%;
+            margin: auto;
+            padding: 20px;
+        }
+
+        .cart-item {
+            display: flex;
+            background: white;
+            margin-bottom: 15px;
+            padding: 15px;
+            border-radius: 10px;
+            align-items: center;
+            justify-content: space-between;
+        }
+
+        .cart-item img {
+            width: 100px;
+            height: 100px;
+            object-fit: cover;
+            border-radius: 8px;
+        }
+
+        .info {
+            flex: 1;
+            margin-left: 15px;
+        }
+
+        .info h3 {
+            margin: 0;
+        }
+
+        .qty {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .qty button {
+            padding: 5px 10px;
+            font-size: 16px;
+        }
+
+        .remove {
+            background: red;
+            color: white;
+            border: none;
+            padding: 8px 12px;
+            border-radius: 5px;
+            cursor: pointer;
+        }
+
+        .total-box {
+            background: white;
+            padding: 20px;
+            border-radius: 10px;
+            margin-top: 20px;
+            text-align: right;
+        }
+
+        .checkout {
+            background: green;
+            color: white;
+            padding: 10px 20px;
+            border: none;
+            margin-top: 10px;
+            font-size: 16px;
+            cursor: pointer;
+        }
+    </style>
+</head>
+
+<body>
+
+<div class="navbar">🛒 My Cart</div>
+
+<div class="container">
+
+    <div id="cart-list"></div>
+
+    <div class="total-box">
+        <h2>Total: PKR <span id="total">0</span></h2>
+        <button class="checkout" onclick="checkout()">Checkout</button>
+    </div>
+
+</div>
+
+<script>
+const CART_API = "http://127.0.0.1:8000/cart/cart/";
+const CART_ITEM_API = "http://127.0.0.1:8000/cart/cart-items/";
+const CHECKOUT_API = "http://127.0.0.1:8000/cart/orders/checkout/";
+
+/* CSRF Token */
+function getCSRFToken() {
+    let cookieValue = null;
+    if (document.cookie) {
+        document.cookie.split(";").forEach(c => {
+            if (c.trim().startsWith("csrftoken=")) {
+                cookieValue = decodeURIComponent(c.trim().substring(10));
+            }
+        });
+    }
+    return cookieValue;
+}
+
+/* LOAD CART */
+async function loadCart() {
+    const res = await fetch(CART_API, { credentials: "include" });
+    const carts = await res.json();
+    const container = document.getElementById("cart-list");
+    container.innerHTML = "";
+
+    if (!carts.length) {
+        container.innerHTML = "<h2>Cart is empty 😢</h2>";
+        document.getElementById("total").innerText = 0;
+        return;
+    }
+
+    const items = carts[0].items;
+    let total = 0;
+
+    items.forEach(item => {
+        total += parseFloat(item.total_price);
+
+        const div = document.createElement("div");
+        div.className = "cart-item";
+
+        div.innerHTML = `
+            <img src="${item.product_image || 'https://via.placeholder.com/100'}" alt="${item.product_name}">
+
+            <div class="info">
+                <h3>${item.product_name}</h3>
+                <p>Price: PKR ${item.product_price}</p>
+                <p>Total: PKR ${item.total_price}</p>
+            </div>
+
+            <div class="qty">
+                <button onclick="updateQty(${item.id}, ${item.quantity - 1})">-</button>
+                <span>${item.quantity}</span>
+                <button onclick="updateQty(${item.id}, ${item.quantity + 1})">+</button>
+            </div>
+
+            <button class="remove" onclick="removeItem(${item.id})">❌</button>
+        `;
+
+        container.appendChild(div);
+    });
+
+    document.getElementById("total").innerText = total.toFixed(2);
+}
+
+/* UPDATE QUANTITY */
+async function updateQty(itemId, qty) {
+    if (qty <= 0) {
+        removeItem(itemId);
+        return;
+    }
+
+    const res = await fetch(CART_ITEM_API + itemId + "/", {
+        method: "PATCH",
+        credentials: "include",
+        headers: {
+            "Content-Type": "application/json",
+            "X-CSRFToken": getCSRFToken()
+        },
+        body: JSON.stringify({ quantity: qty })
+    });
+
+    if (res.ok) {
+        loadCart();
+    } else {
+        const data = await res.json();
+        alert("Error: " + JSON.stringify(data));
+    }
+}
+
+/* REMOVE ITEM */
+async function removeItem(itemId) {
+    await fetch(CART_ITEM_API + itemId + "/", {
+        method: "DELETE",
+        credentials: "include",
+        headers: {
+            "X-CSRFToken": getCSRFToken()
+        }
+    });
+    loadCart();
+}
+
+/* CHECKOUT */
+async function checkout() {
+    const res = await fetch(CHECKOUT_API, {
+        method: "POST",
+        credentials: "include",
+        headers: { "X-CSRFToken": getCSRFToken() }
+    });
+
+    const data = await res.json();
+
+    if (res.ok) {
+        alert("✅ Order placed successfully!");
+        loadCart();
+    } else {
+        alert("❌ " + JSON.stringify(data));
+    }
+}
+
+/* INIT */
+loadCart();
+
+</script>
+
+</body>
+</html>

@@ -1,0 +1,135 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<title>Register</title>
+
+<style>
+body {
+    font-family: Arial;
+    background: linear-gradient(120deg, #3498db, #8e44ad);
+    display: flex;
+    justify-content: center;
+    align-items: center;
+    height: 100vh;
+}
+
+.container {
+    background: white;
+    padding: 30px;
+    border-radius: 10px;
+    width: 350px;
+    box-shadow: 0 5px 15px rgba(0,0,0,0.2);
+}
+
+h2 {
+    text-align: center;
+}
+
+input, select {
+    width: 100%;
+    padding: 10px;
+    margin: 8px 0;
+    border-radius: 5px;
+    border: 1px solid #ccc;
+}
+
+.btn {
+    width: 100%;
+    padding: 10px;
+    background: #2ecc71;
+    border: none;
+    color: white;
+    border-radius: 5px;
+    cursor: pointer;
+}
+
+.btn:hover {
+    background: #27ae60;
+}
+
+.msg {
+    margin-top: 10px;
+    text-align: center;
+    font-weight: bold;
+}
+
+a {
+    color: #3498db;
+}
+</style>
+</head>
+
+<body>
+
+<div class="container">
+    <h2>Register</h2>
+
+    <input type="text" id="username" placeholder="Username">
+    <input type="email" id="email" placeholder="Email">
+    <input type="password" id="password" placeholder="Password">
+
+    <select id="role">
+        <option value="buyer">Buyer</option>
+        <option value="vendor">Vendor</option>
+    </select>
+
+    <button class="btn" onclick="register()">Register</button>
+
+    <p class="msg" id="msg"></p>
+
+    <p style="text-align:center;">
+        Already have an account? <a href="login.html">Login</a>
+    </p>
+</div>
+
+<script>
+
+/* ✅ CORRECT BASE URL */
+const BASE_URL = "http://127.0.0.1:8000/";
+
+/* ✅ REGISTER FUNCTION */
+async function register() {
+
+    const res = await fetch(BASE_URL + "register/", {
+        method: "POST",
+        headers: {
+            "Content-Type": "application/json"
+        },
+        body: JSON.stringify({
+            username: document.getElementById("username").value,
+            email: document.getElementById("email").value,
+            password: document.getElementById("password").value,
+            role: document.getElementById("role").value
+        })
+    });
+
+    const data = await res.json();
+
+    console.log(data); // 🔥 DEBUG
+
+    if (res.ok) {
+        document.getElementById("msg").style.color = "green";
+        document.getElementById("msg").innerText = data.message;
+
+        // ✅ Redirect after success
+        setTimeout(() => {
+            window.location.href = "login.html";
+        }, 1500);
+
+    } else {
+        document.getElementById("msg").style.color = "red";
+
+        // ✅ Show real error
+        if (data.message) {
+            document.getElementById("msg").innerText = data.message;
+        } else {
+            document.getElementById("msg").innerText = JSON.stringify(data);
+        }
+    }
+}
+
+</script>
+
+</body>
+</html>
